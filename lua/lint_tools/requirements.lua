@@ -1,5 +1,5 @@
 local M = {}
-local required_base_tools = "^0.1.26"
+local required_base_tools = "^0.1.27"
 
 function M.check()
   if vim.fn.has("nvim-0.13") == 0 then

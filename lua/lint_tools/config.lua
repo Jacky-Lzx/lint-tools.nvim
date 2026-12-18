@@ -25,14 +25,4 @@ local fields = {
 }
 
 local config = require("base_tools.config").new(fields, { context = require("lint_tools.context").owner })
-local M = { names = names }
-
-function M.normalize(opts)
-  local result = config:resolve(opts)
-  for key in pairs(result) do
-    assert(fields[key], "Unknown lint-tools option: " .. tostring(key))
-  end
-  return result
-end
-
-return M
+return { options = config, names = names }

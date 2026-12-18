@@ -11,7 +11,7 @@
     "base-tools.nvim": {
       "path": "$BASE_TOOLS_PATH",
       "repository": "Jacky-Lzx/base-tools.nvim",
-      "revision": "58f90ca71c86b30b04c0dd54b51d567c368f3798"
+      "revision": "37b0bd453a1bab7f04bf43de18a5ac07a20c0481"
     }
   },
   "cases": [

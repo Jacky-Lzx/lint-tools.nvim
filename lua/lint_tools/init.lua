@@ -131,7 +131,7 @@ local function command(name, action)
 end
 
 function M.setup(opts)
-  local normalized = config.normalize(opts)
+  local resolved = config.options:resolve(opts)
   cleanups = registry.create_many({
     command("LintToolsRun", M.run),
     command("LintToolsCancel", M.cancel),
@@ -142,10 +142,10 @@ function M.setup(opts)
   if engine then
     engine:cancel(nil, "setup replaced")
   end
-  engine = require("lint_tools.scheduler").new(normalized)
+  engine = require("lint_tools.scheduler").new(resolved)
   local group = vim.api.nvim_create_augroup("LintTools", { clear = true })
-  if #normalized.events > 0 then
-    vim.api.nvim_create_autocmd(normalized.events, {
+  if #resolved.events > 0 then
+    vim.api.nvim_create_autocmd(resolved.events, {
       group = group,
       callback = function(ev)
         M.run({ bufnr = ev.buf })
