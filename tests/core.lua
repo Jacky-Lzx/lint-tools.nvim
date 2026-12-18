@@ -213,6 +213,29 @@ assert(not pcall(lint.setup, { events = "BufWritePost" }))
 
 -- Actual process boundaries: timeout, bounded output, spawn failure, and success.
 require("lint_tools.runner").start = original
+-- A killed child must release its slot on exit, even when its results are discarded.
+setup({
+  concurrency = 1,
+  linters = {
+    one = vim.tbl_extend("force", definition(), {
+      cmd = "sh",
+      args = function(ctx)
+        return { "-c", ctx.bufnr == a and "exec sleep 10" or "printf ok" }
+      end,
+    }),
+  },
+})
+lint.run({ bufnr = a })
+lint.run({ bufnr = b })
+assert(lint.status(a)[1].status == "running" and lint.status(b)[1].status == "queued")
+lint.cancel(a)
+assert(lint.status(b)[1].status == "queued", "slot released before child exit")
+wait(function()
+  return lint.status(b)[1].status == "done"
+end, "cancelled child did not release its slot")
+assert(lint.status(a)[1].status == "cancelled" and #diagnostics(a) == 0)
+assert(#diagnostics(b) == 1)
+
 local function process(args, options)
   local result
   original(args, vim.tbl_extend("force", { timeout = 1000, max_output = 4096 }, options or {}), function(exit)

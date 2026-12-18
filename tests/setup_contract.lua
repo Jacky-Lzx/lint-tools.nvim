@@ -10,9 +10,9 @@ local unsupported, reason = check()
 vim.fn.has = has
 assert(not unsupported and reason == "Neovim 0.13+ is required")
 local version = assert(check())
-package.loaded["base_tools.version"] = "0.1.24"
+package.loaded["base_tools.version"] = "0.1.25"
 local ok, err = pcall(require, "lint_tools")
-assert(not ok and tostring(err):find("requires ^0.1.25", 1, true))
+assert(not ok and tostring(err):find("requires ^0.1.26", 1, true))
 package.loaded["lint_tools"] = nil
 package.loaded["base_tools.version"] = version
 local plugin = require("lint_tools")
