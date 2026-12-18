@@ -1,7 +1,8 @@
-local M = {}
+local path = require("base_tools.path")
+local M = { owner = require("base_tools.context").new("lint-tools") }
 
-function M.path(path)
-  return vim.uv.fs_realpath(path) or vim.fs.normalize(path)
+function M.path(filename, cwd)
+  return filename == "" and "" or path.absolute(filename, { cwd = cwd, symlinks = "all" })
 end
 
 function M.stamp(filename)

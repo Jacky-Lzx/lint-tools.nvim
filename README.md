@@ -10,9 +10,13 @@ Asynchronous external linters with native Neovim diagnostics.
 
 ## Requirements
 
-Neovim **0.11+**. Install linter executables separately. No diagnostic UI or tool installer is required.
+Neovim **0.13+** and [base-tools.nvim](https://github.com/Jacky-Lzx/base-tools.nvim) 0.1.x (at least 0.1.25) are required.
+Install linter executables separately. No diagnostic UI or tool installer is required.
 
 ## Installation
+
+With manifest support enabled, plugin-tools.nvim installs base-tools.nvim from
+[`plugin-tools.json`](plugin-tools.json).
 
 With lazy.nvim:
 
@@ -20,6 +24,7 @@ With lazy.nvim:
 {
   "Jacky-Lzx/lint-tools.nvim",
   main = "lint_tools",
+  dependencies = { "Jacky-Lzx/base-tools.nvim" },
   opts = { linters_by_ft = { python = { "ruff" } } },
 }
 ```

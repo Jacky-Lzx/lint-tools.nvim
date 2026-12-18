@@ -4,7 +4,16 @@
     "unit",
     "ui"
   ],
-  "defaults": {},
+  "defaults": {
+    "BASE_TOOLS_PATH": "{root}/../base-tools.nvim"
+  },
+  "fixtures": {
+    "base-tools.nvim": {
+      "path": "$BASE_TOOLS_PATH",
+      "repository": "Jacky-Lzx/base-tools.nvim",
+      "revision": "ee89f54033959e29150a2a77bee896ed854d2c9c"
+    }
+  },
   "cases": [
     {
       "name": "docs",
@@ -39,7 +48,7 @@
         "{nvim}",
         "--headless",
         "-u",
-        "NONE",
+        "tests/minimal_init.lua",
         "-i",
         "NONE",
         "--noplugin",
@@ -58,7 +67,7 @@
         "{nvim}",
         "--headless",
         "-u",
-        "NONE",
+        "tests/minimal_init.lua",
         "-i",
         "NONE",
         "--noplugin",

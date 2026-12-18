@@ -151,7 +151,8 @@ def main():
     fixtures = []
     manifest = ROOT / "tests/cases.json"
     if manifest.exists():
-        for value in json.loads(manifest.read_text()).get("defaults", {}).values():
+        for key, default in json.loads(manifest.read_text()).get("defaults", {}).items():
+            value = os.environ.get(key, default)
             path = Path(os.path.expandvars(value.replace("{root}", str(ROOT)))).expanduser()
             if (path / "lua").is_dir():
                 fixtures.append(str(path.resolve()))

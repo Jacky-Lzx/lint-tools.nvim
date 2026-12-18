@@ -2,10 +2,12 @@ local M = {}
 
 function M.check()
   vim.health.start("lint-tools.nvim")
-  if vim.fn.has("nvim-0.11") == 0 then
-    vim.health.error("Neovim 0.11+ is required", { "Upgrade Neovim" })
+  local version, err = require("lint_tools.requirements").check()
+  if not version then
+    vim.health.error(err, { "Check the Neovim and base-tools.nvim versions in the installation requirements" })
     return
   end
+  vim.health.ok("base-tools.nvim " .. version .. " is compatible")
   local issues = {}
   local function problem(level, message, advice)
     issues[#issues + 1] = { level = level, message = message, advice = advice }

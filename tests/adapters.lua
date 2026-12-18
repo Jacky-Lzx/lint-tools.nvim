@@ -55,12 +55,13 @@ local b = vim.api.nvim_create_buf(true, false)
 vim.api.nvim_buf_set_name(b, vim.fn.tempname())
 vim.api.nvim_buf_set_lines(b, 0, -1, false, { "abc" })
 local diagnostics = require("lint_tools.diagnostics")
-local job =
-  { name = "fixture", ctx = { bufnr = b, cwd = "/tmp", filename = vim.api.nvim_buf_get_name(b), lines = { "abc" } } }
+local job = { name = "fixture", ctx = { bufnr = b, filename = vim.api.nvim_buf_get_name(b), lines = { "abc" } } }
+job.ctx.cwd = vim.fs.dirname(job.ctx.filename)
 local count, ignored = diagnostics.publish(job, {
+  { filename = "./" .. vim.fs.basename(job.ctx.filename), lnum = 0, message = "relative" },
   { lnum = 0, col = 0, message = "local" },
   { filename = "other.py", lnum = 100, message = "included file" },
 })
-assert(count == 1 and ignored == 1, "foreign-file result must not be attributed to input")
+assert(count == 2 and ignored == 1, "foreign-file result must not be attributed to input")
 assert(not pcall(diagnostics.publish, job, { { lnum = 0, col = 99, message = "invalid" } }))
 print("Adapters: Unicode, EOF, structured/text formats, ranges and foreign-file isolation passed")

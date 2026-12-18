@@ -1,41 +1,29 @@
-vim.opt.rtp:prepend(vim.fn.getcwd())
-local registry = require("lint_tools.user_command")
-local function exercise(buffer)
-  local function command()
-    return (buffer and vim.api.nvim_buf_get_commands(buffer, {}) or vim.api.nvim_get_commands({})).OwnedCommandFixture
-  end
-  local calls = 0
-  local stale = registry.create("OwnedCommandFixture", function(args)
-    assert(args.bang and args.args == "two words")
-    calls = calls + 1
-  end, { nargs = "?", bang = true, desc = "same description" }, buffer)
-  vim.cmd("OwnedCommandFixture! two words")
-  assert(calls == 1)
-  local cleanup = registry.create("OwnedCommandFixture", function()
-    calls = calls + 10
-  end, { desc = "same description" }, buffer)
-  stale()
-  vim.cmd("OwnedCommandFixture")
-  assert(calls == 11)
-  local create = vim.api.nvim_create_user_command
-  if buffer then
-    create = function(...)
-      vim.api.nvim_buf_create_user_command(buffer, ...)
-    end
-  end
-  create("OwnedCommandFixture", function() end, { desc = "same description" })
-  local user = command()
-  local ok, err = pcall(registry.create, "OwnedCommandFixture", function() end, { force = true }, buffer)
-  assert(not ok and tostring(err):find("Command already exists", 1, true))
-  cleanup()
-  registry.delete("OwnedCommandFixture", buffer)
-  assert(vim.deep_equal(user, command()))
-  if buffer then
-    vim.api.nvim_buf_del_user_command(buffer, "OwnedCommandFixture")
-  else
-    vim.api.nvim_del_user_command("OwnedCommandFixture")
-  end
+local plugin = require("lint_tools")
+local api = vim.api
+local calls = 0
+api.nvim_create_user_command("LintToolsInfo", function()
+  calls = calls + 1
+end, { desc = "LintToolsInfo" })
+local ok, err = pcall(plugin.setup)
+assert(not ok and tostring(err):find("Command already exists", 1, true), tostring(err))
+assert(plugin.config() == nil and not api.nvim_get_commands({}).LintToolsRun)
+vim.cmd.LintToolsInfo()
+assert(calls == 1)
+api.nvim_del_user_command("LintToolsInfo")
+
+plugin.setup()
+plugin.setup({ events = {} })
+vim.cmd.LintToolsDisable()
+local notification
+vim.notify = function(_, _, opts)
+  notification = opts
 end
-exercise(nil)
-exercise(vim.api.nvim_get_current_buf())
-print("Command ownership: global/local scope, arguments, reload, conflict and stale cleanup passed")
+vim.cmd.LintToolsInfo()
+assert(notification.source == "lint-tools" and notification.body:find("lint-tools: disabled", 1, true))
+vim.cmd.LintToolsEnable()
+vim.cmd.LintToolsInfo()
+assert(notification.body:find("lint-tools: enabled", 1, true))
+plugin.dispose()
+for _, suffix in ipairs({ "Info", "Enable", "Disable", "Cancel", "Run" }) do
+  assert(not api.nvim_get_commands({})["LintTools" .. suffix])
+end

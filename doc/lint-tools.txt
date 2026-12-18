@@ -13,7 +13,8 @@ CONTENTS                                                          *lint-tools*
 ==============================================================================
 QUICK START                                            *lint-tools-quickstart*
 
-Requires Neovim 0.11+. Install linter executables separately. No diagnostic UI
+Requires Neovim 0.13+ and base-tools.nvim 0.1.x (at least 0.1.25).
+Install linter executables separately. No diagnostic UI
 or tool installer is required.
 
 >lua
@@ -47,8 +48,6 @@ OPTIONS                                                   *lint-tools-options*
 Options are passed to require("lint_tools").setup(opts). The quick start is an
 example, not a dump of defaults. Detailed configuration and examples follow
 below.
-
-Requires Neovim 0.11+. No runtime dependencies.
 
 SETUP                                                       *lint-tools-setup*
 >
@@ -190,14 +189,13 @@ save/edit/diagnostic lifecycle.
 ==============================================================================
 BEHAVIOR AND EXAMPLES             *lint-tools-reference-behavior-and-examples*
 
-External linter execution and diagnostics for Neovim 0.11+.
+External linter execution and diagnostics for Neovim 0.13+.
 
 The plugin owns buffer check scheduling, bounded asynchronous processes and
 diagnostic publication. Tool installation stays with your tool manager;
 diagnostic rendering stays with `vim.diagnostic`.
 
-Add this checkout to your runtimepath with your plugin manager, then
-configure:
+Add base-tools.nvim and lint-tools.nvim to your runtimepath, then configure:
 
 >lua
     require("lint_tools").setup({

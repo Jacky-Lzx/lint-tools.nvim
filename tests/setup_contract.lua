@@ -1,4 +1,20 @@
-vim.opt.rtp:prepend(vim.fn.getcwd())
+local check = require("lint_tools.requirements").check
+local has = vim.fn.has
+vim.fn.has = function(feature)
+  if feature == "nvim-0.13" then
+    return 0
+  end
+  return has(feature)
+end
+local unsupported, reason = check()
+vim.fn.has = has
+assert(not unsupported and reason == "Neovim 0.13+ is required")
+local version = assert(check())
+package.loaded["base_tools.version"] = "0.1.24"
+local ok, err = pcall(require, "lint_tools")
+assert(not ok and tostring(err):find("requires ^0.1.25", 1, true))
+package.loaded["lint_tools"] = nil
+package.loaded["base_tools.version"] = version
 local plugin = require("lint_tools")
 local options = { events = {}, root_markers = { "lifecycle-root" } }
 local caller = vim.deepcopy(options)
@@ -16,7 +32,17 @@ print("lint-tools.nvim: setup input isolation, invalid configuration and registr
 local configured = plugin.config()
 options.root_markers[1] = "caller change"
 assert(plugin.config().root_markers[1] == "lifecycle-root")
-assert(not pcall(plugin.setup, { timeout = -1 }))
+for _, invalid in ipairs({
+  { timeout = -1 },
+  { concurrency = 1.5 },
+  { unknown = true },
+  { linters_by_ft = { lua = { "bad name" } } },
+  { linters = { ["bad name"] = {} } },
+  { extra_linters = { false } },
+  { root_markers = { "" } },
+}) do
+  assert(not pcall(plugin.setup, invalid), vim.inspect(invalid))
+end
 assert(vim.deep_equal(configured, plugin.config()))
 plugin.disable()
 plugin.enable()

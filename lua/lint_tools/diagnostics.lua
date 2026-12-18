@@ -21,10 +21,9 @@ function M.publish(job, entries)
   for _, item in ipairs(entries) do
     local d = vim.deepcopy(item)
     local filename = d.filename
-    if filename and not vim.startswith(filename, "/") and not filename:match("^%a:[/\\]") then
-      filename = vim.fs.joinpath(job.ctx.cwd, filename)
-    end
-    if (filename and path(filename) ~= path(job.ctx.filename)) or (d.bufnr and d.bufnr ~= job.ctx.bufnr) then
+    if
+      (filename and path(filename, job.ctx.cwd) ~= path(job.ctx.filename)) or (d.bufnr and d.bufnr ~= job.ctx.bufnr)
+    then
       -- Buffer checks never load or overwrite diagnostics in included files.
       ignored = ignored + 1
     else

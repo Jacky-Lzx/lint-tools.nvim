@@ -1,3 +1,10 @@
+local version, dependency_error = require("lint_tools.requirements").check()
+assert(version, "lint-tools.nvim: " .. (dependency_error or ""))
+
+local owner = require("lint_tools.context").owner
+local config = require("lint_tools.config")
+local registry = require("base_tools.user_command").new({ context = owner })
+local cleanups = {}
 local M = {}
 local engine
 local function current()
@@ -15,10 +22,7 @@ function M.run(opts)
     names = { names }
   end
   if names then
-    assert(type(names) == "table" and vim.islist(names), "linters must be a list")
-    for _, name in ipairs(names) do
-      assert(type(name) == "string" and name:match("^[%w_-]+$"), "invalid linter name")
-    end
+    assert(config.names(names))
   end
   current():run(buffer(opts.bufnr), names)
 end
@@ -100,7 +104,7 @@ function M.info(buf)
     end
   end
   local text = table.concat(lines, "\n")
-  vim.notify(text, vim.log.levels.INFO, { title = "LintToolsInfo", markdown = false, spans = spans })
+  owner:notify(text, vim.log.levels.INFO, { title = "LintToolsInfo", body = text, markdown = false, spans = spans })
   return text
 end
 
@@ -110,15 +114,31 @@ function M.dispose()
   end
   engine = nil
   pcall(vim.api.nvim_del_augroup_by_name, "LintTools")
-  for _, name in ipairs({ "LintToolsRun", "LintToolsCancel", "LintToolsInfo", "LintToolsEnable", "LintToolsDisable" }) do
-    require("lint_tools.user_command").delete(name)
+  for _, cleanup in ipairs(cleanups) do
+    cleanup()
   end
+  cleanups = {}
+end
+
+local function command(name, action)
+  return {
+    name,
+    function()
+      action()
+    end,
+    { desc = name },
+  }
 end
 
 function M.setup(opts)
-  assert(opts == nil or type(opts) == "table", "lint-tools.nvim: setup expects a table")
-  opts = vim.deepcopy(opts or {})
-  local normalized = require("lint_tools.config").normalize(opts)
+  local normalized = config.normalize(opts)
+  cleanups = registry.create_many({
+    command("LintToolsRun", M.run),
+    command("LintToolsCancel", M.cancel),
+    command("LintToolsEnable", M.enable),
+    command("LintToolsDisable", M.disable),
+    command("LintToolsInfo", M.info),
+  })
   if engine then
     engine:cancel(nil, "setup replaced")
   end
@@ -151,26 +171,6 @@ function M.setup(opts)
       engine:cancel(nil, "editor exit")
     end,
   })
-  local commands = {
-    LintToolsRun = function()
-      M.run()
-    end,
-    LintToolsCancel = function()
-      M.cancel()
-    end,
-    LintToolsEnable = function()
-      M.enable()
-    end,
-    LintToolsDisable = function()
-      M.disable()
-    end,
-    LintToolsInfo = function()
-      M.info()
-    end,
-  }
-  for name, fn in pairs(commands) do
-    require("lint_tools.user_command").create(name, fn, { desc = name, force = true })
-  end
 end
 
 return M
