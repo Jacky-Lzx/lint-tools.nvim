@@ -37,13 +37,13 @@ function M.check()
       problem(
         "warn",
         name .. ": executable or adapter unavailable (" .. tostring(cmd) .. "); linting may be unavailable.",
-        { "Install/configure the linter; inspect :LintToolsInfo in its source buffer" }
+        { "Install/configure the linter; inspect :LintTools info in its source buffer" }
       )
     end
   end
   if deferred and #issues == 0 then
     vim.health.info(
-      "Static linter checks passed; project-dependent commands require a source buffer. Details: :LintToolsInfo"
+      "Static linter checks passed; project-dependent commands require a source buffer. Details: :LintTools info"
     )
     return
   end
@@ -60,7 +60,7 @@ function M.check()
   if #issues == 0 then
     vim.health.ok("Configured static linter commands are available.")
   end
-  vim.health.info("Details: :LintToolsInfo")
+  vim.health.info("Details: :LintTools info")
 end
 
 return M

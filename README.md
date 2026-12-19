@@ -38,8 +38,9 @@ require("lint_tools").setup({ linters_by_ft = { python = { "ruff" } } })
 ## Usage
 
 ```vim
-:LintToolsRun
-:LintToolsInfo
+:LintTools
+:LintTools run
+:LintTools info
 ```
 
 ## Documentation

@@ -59,7 +59,7 @@ function M.new(opts)
           job.count, job.ignored_files = diagnostics.publish(job, entries)
         end)
         job.exit_code = exit.code
-        -- Keep failure context bounded and available through :LintToolsInfo.
+        -- Keep failure context bounded and available through :LintTools info.
         job.stderr = exit.stderr:sub(1, 4096)
         if not job.cancelled then
           if not ok then

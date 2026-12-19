@@ -104,7 +104,7 @@ function M.info(buf)
     end
   end
   local text = table.concat(lines, "\n")
-  owner:notify(text, vim.log.levels.INFO, { title = "LintToolsInfo", body = text, markdown = false, spans = spans })
+  owner:notify(text, vim.log.levels.INFO, { title = "LintTools info", body = text, markdown = false, spans = spans })
   return text
 end
 
@@ -120,25 +120,37 @@ function M.dispose()
   cleanups = {}
 end
 
-local function command(name, action)
-  return {
-    name,
-    function()
-      action()
-    end,
-    { desc = name },
-  }
+local function menu_select(items, opts, on_choice)
+  local ok, adapter = pcall(require, "selection_tools.command_menu")
+  local select = ok and adapter or vim.ui.select
+  return select(items, opts, on_choice)
 end
+
+local actions = {
+  { name = "run", label = "Run the selected linters for the current buffer", run = function() M.run() end },
+  { name = "cancel", label = "Cancel the current buffer's pending and running checks", run = function() M.cancel() end },
+  { name = "enable", label = "Enable linting", run = function() M.enable() end },
+  { name = "disable", label = "Disable linting and clear diagnostics", run = function() M.disable() end },
+  { name = "info", label = "Inspect configuration and recent results", run = function() M.info() end },
+}
 
 function M.setup(opts)
   local resolved = config.options:resolve(opts)
-  cleanups = registry.create_many({
-    command("LintToolsRun", M.run),
-    command("LintToolsCancel", M.cancel),
-    command("LintToolsEnable", M.enable),
-    command("LintToolsDisable", M.disable),
-    command("LintToolsInfo", M.info),
-  })
+
+  cleanups = {
+    registry.create_group("LintTools", {
+      default = "menu",
+      menu = { select = menu_select },
+      actions = vim.tbl_map(function(action)
+        return {
+          name = action.name,
+          nargs = 0,
+          menu = { label = action.label, run = action.run },
+          run = action.run,
+        }
+      end, actions),
+    }, { desc = "Choose a lint tool or run a subcommand" }),
+  }
   if engine then
     engine:cancel(nil, "setup replaced")
   end

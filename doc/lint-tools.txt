@@ -36,8 +36,30 @@ defaults. Keep one owner for each overridden UI or mapping.
 ==============================================================================
 COMMANDS                                                 *lint-tools-commands*
 
-:LintToolsRun
-:LintToolsInfo
+                                                              *:LintTools*
+:LintTools [menu]
+    Choose a lint action. With selection-tools.nvim the menu supports fuzzy
+    search; otherwise it uses |vim.ui.select()|. Run any subcommand directly.
+
+                                                          *:LintTools-run*
+:LintTools run
+    Run the selected linters for the current buffer.
+
+                                                       *:LintTools-cancel*
+:LintTools cancel
+    Cancel the current buffer's pending and running checks.
+
+                                                       *:LintTools-enable*
+:LintTools enable
+    Enable linting globally and remove the current buffer's local override.
+
+                                                      *:LintTools-disable*
+:LintTools disable
+    Disable linting globally, cancel work and clear diagnostics.
+
+                                                          *:LintTools-info*
+:LintTools info
+    Show enablement, selection and the latest result of every provider.
 
 See the workflow guide for usage examples and the detailed reference below for
 arguments and feature-specific commands.
@@ -98,9 +120,9 @@ Buffer number 0 means current buffer. Explicit runs still respect enablement,
 conditions, size and saved-file guards. Global enable does not remove explicit
 buffer-local disables. File-input tools never save buffers themselves.
 
-:LintToolsRun, :LintToolsCancel and :LintToolsInfo operate on the current
+:LintTools run, :LintTools cancel and :LintTools info operate on the current
 buffer.
-:LintToolsEnable and :LintToolsDisable change global enablement.
+:LintTools enable and :LintTools disable change global enablement.
 :checkhealth lint-tools checks selected tools and recent failures. Tool
 installation, fixing and formatting are outside this plugin's scope.
 
@@ -209,9 +231,9 @@ snapshot still matches the buffer. File-input linters require a saved,
 unmodified file. Diagnostics are cleared on cancellation, invalidation,
 failure or skipping; one provider never clears another provider's namespace.
 
-Use `:LintToolsRun`, `:LintToolsCancel`, `:LintToolsEnable`,
-`:LintToolsDisable` and `:LintToolsInfo`. See `:help lint-tools` for the API
-and adapter contract.
+Use `:LintTools` for the menu, or `:LintTools run`, `:LintTools cancel`,
+`:LintTools enable`, `:LintTools disable` and `:LintTools info` directly. See
+`:help lint-tools` for the API and adapter contract.
 
 Built-in adapters: bash, fish, ruff, swiftlint, gdlint, iverilog and
 codespell. Install their executables separately. Use `:checkhealth lint_tools`
@@ -248,7 +270,7 @@ HEALTH AND INSPECTION             *lint-tools-reference-health-and-inspection*
 Health reports actionable failures and a compact result for applicable checks.
 Disabled, optional and not-yet-activated features do not warn solely because
 they are inactive. Inspection does not configure plugins, start services or
-install dependencies. Use `:LintToolsInfo` for detailed configuration and
+install dependencies. Use `:LintTools info` for detailed configuration and
 runtime information.
 
 Test workflow (tests/README.md): registered suites, filtering, required
