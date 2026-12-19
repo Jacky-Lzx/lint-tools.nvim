@@ -1,7 +1,8 @@
+local linters = require('lint_tools.linters')
+local snapshots = require('lint_tools.snapshot')
+local diagnostics = require('lint_tools.diagnostics')
+local runner = require('lint_tools.runner')
 local M = {}
-local context = require("lint_tools.context")
-local diagnostics = require("lint_tools.diagnostics")
-local runner = require("lint_tools.runner")
 
 function M.new(opts)
   local self = { opts = opts, states = {}, queue = {}, active = 0, disabled = {}, enabled = opts.enabled }
@@ -13,16 +14,16 @@ function M.new(opts)
   end
 
   local function cancel(job, status, reason)
-    if job.status == "queued" then
+    if job.status == 'queued' then
       job.ctx.lines, job.ctx.input, job.definition = nil, nil, nil
     end
-    if job.status == "running" or job.status == "queued" then
+    if job.status == 'running' or job.status == 'queued' then
       job.cancelled = true
       if job.process then
         pcall(job.process.kill, job.process, 9)
       end
     end
-    clear(job, status or "cancelled", reason)
+    clear(job, status or 'cancelled', reason)
   end
 
   local pump
@@ -31,31 +32,39 @@ function M.new(opts)
     job.process = nil
     job.duration_ms = math.floor((vim.uv.hrtime() - job.started) / 1e6)
     if not job.cancelled then
-      if not context.valid(job.ctx) then
-        clear(job, "stale", "buffer changed during check")
+      if not snapshots.valid(job.ctx) then
+        clear(job, 'stale', 'buffer changed during check')
       else
         local ok, err = pcall(function()
           assert(not exit.error, exit.error)
-          assert(exit.signal == 0, "process terminated by signal " .. tostring(exit.signal))
-          local stream = job.definition.stream or "stdout"
-          local output = stream == "both" and (exit.stdout .. "\n" .. exit.stderr) or exit[stream]
+          assert(exit.signal == 0, 'process terminated by signal ' .. tostring(exit.signal))
+          local stream = job.definition.stream or 'stdout'
+          local output = stream == 'both' and (exit.stdout .. '\n' .. exit.stderr) or exit[stream]
           local entries = job.definition.parser(output, job.ctx)
           -- User parsers may invoke editor APIs or replace this request.
           if job.cancelled then
             return
           end
-          if not context.valid(job.ctx) then
-            clear(job, "stale", "buffer changed during parsing")
+          if not snapshots.valid(job.ctx) then
+            clear(job, 'stale', 'buffer changed during parsing')
             return
           end
           local codes = job.definition.ok_exit_codes or { 0 }
           local accepted
-          if type(codes) == "function" then
+          if type(codes) == 'function' then
             accepted = codes(exit.code, entries)
           else
             accepted = vim.list_contains(codes, exit.code)
           end
-          assert(accepted, "unexpected exit code " .. tostring(exit.code))
+          -- Exit policies are user callbacks too and may dispose or edit the buffer.
+          if job.cancelled then
+            return
+          end
+          if not snapshots.valid(job.ctx) then
+            clear(job, 'stale', 'buffer changed during exit validation')
+            return
+          end
+          assert(accepted, 'unexpected exit code ' .. tostring(exit.code))
           job.count, job.ignored_files = diagnostics.publish(job, entries)
         end)
         job.exit_code = exit.code
@@ -63,9 +72,9 @@ function M.new(opts)
         job.stderr = exit.stderr:sub(1, 4096)
         if not job.cancelled then
           if not ok then
-            clear(job, "error", tostring(err))
-          elseif job.status == "running" then
-            job.status, job.reason = "done", nil
+            clear(job, 'error', tostring(err))
+          elseif job.status == 'running' then
+            job.status, job.reason = 'done', nil
           end
         end
       end
@@ -79,11 +88,11 @@ function M.new(opts)
     while self.active < opts.concurrency and #self.queue > 0 do
       local job = table.remove(self.queue, 1)
       if not job.cancelled then
-        if not context.valid(job.ctx) then
-          clear(job, "stale", "buffer changed while queued")
+        if not snapshots.valid(job.ctx) then
+          clear(job, 'stale', 'buffer changed while queued')
           job.ctx.lines, job.ctx.input, job.definition = nil, nil, nil
         else
-          job.status, job.started = "running", vim.uv.hrtime()
+          job.status, job.started = 'running', vim.uv.hrtime()
           self.active = self.active + 1
           job.process = runner.start(job.command, {
             cwd = job.ctx.cwd,
@@ -103,7 +112,7 @@ function M.new(opts)
     for b, jobs in pairs(self.states) do
       if not buf or buf == b then
         for _, job in pairs(jobs) do
-          cancel(job, "cancelled", reason or "cancelled by user")
+          cancel(job, 'cancelled', reason or 'cancelled by user')
         end
       end
     end
@@ -117,13 +126,18 @@ function M.new(opts)
     self.queue = queue
   end
 
+  function self:close(reason)
+    self.closed = true
+    self:cancel(nil, reason)
+  end
+
   function self:run(buf, names)
-    local snapshot, reason = context.capture(buf, opts)
+    local snapshot, reason = snapshots.capture(buf, opts)
     self.states[buf] = self.states[buf] or {}
     if not names then
       names = {}
       local seen = {}
-      local ft = vim.api.nvim_buf_is_valid(buf) and vim.bo[buf].filetype or ""
+      local ft = vim.api.nvim_buf_is_valid(buf) and vim.bo[buf].filetype or ''
       for _, list in ipairs({ opts.linters_by_ft[ft] or {}, opts.extra_linters }) do
         for _, name in ipairs(list) do
           if not seen[name] then
@@ -134,84 +148,38 @@ function M.new(opts)
       -- Clear providers removed by changed configuration/filetype selection.
       for name, job in pairs(self.states[buf]) do
         if not seen[name] then
-          cancel(job, "skipped", "not selected")
+          cancel(job, 'skipped', 'not selected')
         end
       end
     end
     for _, name in ipairs(names) do
+      if self.closed or not self.states[buf] then
+        return
+      end
       local previous = self.states[buf][name]
       if previous then
-        cancel(previous, "cancelled", "superseded")
+        cancel(previous, 'cancelled', 'superseded')
       end
       local ctx = snapshot and vim.deepcopy(snapshot) or { bufnr = buf }
-      local job = { name = name, ctx = ctx, status = "queued" }
+      local job = { name = name, ctx = ctx, status = 'queued' }
       self.states[buf][name] = job
       if not snapshot or not self.enabled or self.disabled[buf] then
-        clear(job, "skipped", reason or "lint is disabled")
+        clear(job, 'skipped', reason or 'lint is disabled')
       else
-        local ok, err = pcall(function()
-          local builtin_ok, builtin = pcall(require, "lint_tools.linters." .. name)
-          local override = opts.linters[name]
-          assert(builtin_ok or override, "unknown linter: " .. name)
-          local definition = vim.tbl_extend("force", builtin_ok and builtin or {}, override or {})
-          if definition.condition and not definition.condition(ctx) then
-            clear(job, "skipped", "condition returned false")
-            return
+        local ok, command, definition = pcall(linters.prepare, name, opts.linters, ctx)
+        -- A user callback may have replaced or cancelled this job during preparation.
+        if not job.cancelled then
+          if not ok then
+            clear(job, 'error', tostring(command))
+          elseif not command then
+            clear(job, 'skipped', definition)
+          else
+            job.command, job.definition = command, definition
+            self.queue[#self.queue + 1] = job
           end
-          if definition.prepare then
-            definition = vim.tbl_extend("force", definition, definition.prepare(ctx))
-          end
-          assert(type(definition.parser) == "function", "missing parser")
-          assert(definition.stdin == nil or type(definition.stdin) == "boolean", "stdin must be boolean")
-          assert(
-            definition.timeout == nil or (type(definition.timeout) == "number" and definition.timeout > 0),
-            "invalid timeout"
-          )
-          assert(
-            definition.stream == nil or vim.list_contains({ "stdout", "stderr", "both" }, definition.stream),
-            "invalid stream"
-          )
-          if not definition.stdin and (ctx.filename == "" or ctx.modified) then
-            clear(job, "skipped", "linter requires a saved, unmodified file")
-            return
-          end
-          if not definition.stdin then
-            ctx.file_stamp = context.stamp(ctx.filename)
-            assert(ctx.file_stamp, "input file is unavailable")
-          end
-          local function evaluate(value)
-            if type(value) == "function" then
-              return value(ctx)
-            end
-            return value
-          end
-          ctx.cwd = evaluate(definition.cwd) or ctx.root
-          assert(type(ctx.cwd) == "string" and ctx.cwd ~= "", "cwd must be a directory string")
-          local command = evaluate(definition.cmd)
-          assert(type(command) == "string" and command ~= "", "missing command")
-          if vim.fn.executable(command) ~= 1 then
-            clear(job, "skipped", "executable not found: " .. command)
-            return
-          end
-          job.command = { command }
-          local args = evaluate(definition.args) or {}
-          assert(type(args) == "table" and vim.islist(args), "args must be a list")
-          for _, arg in ipairs(args) do
-            local value = evaluate(arg)
-            assert(type(value) == "string", "arguments must be strings")
-            job.command[#job.command + 1] = value
-          end
-          if not definition.stdin and definition.append_fname ~= false then
-            job.command[#job.command + 1] = ctx.filename
-          end
-          job.definition = definition
-          self.queue[#self.queue + 1] = job
-        end)
-        if not ok then
-          clear(job, "error", tostring(err))
         end
       end
-      if job.status ~= "queued" then
+      if job.status ~= 'queued' then
         job.ctx.lines, job.ctx.input, job.definition = nil, nil, nil
       end
     end
@@ -225,6 +193,19 @@ function M.new(opts)
     self.queue = queue
     pump()
   end
+
+  ---@class lint_tools.Status
+  ---@field bufnr integer
+  ---@field name string
+  ---@field status string
+  ---@field reason? string
+  ---@field command? string[]
+  ---@field cwd? string
+  ---@field duration_ms? integer
+  ---@field exit_code? integer
+  ---@field stderr? string
+  ---@field count? integer
+  ---@field ignored_files? integer
 
   function self:status(buf)
     local result = {}

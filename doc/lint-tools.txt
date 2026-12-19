@@ -51,7 +51,7 @@ COMMANDS                                                 *lint-tools-commands*
 
                                                        *:LintTools-enable*
 :LintTools enable
-    Enable linting globally and remove the current buffer's local override.
+    Enable linting globally. Buffer-local disables remain in effect.
 
                                                       *:LintTools-disable*
 :LintTools disable
@@ -61,8 +61,9 @@ COMMANDS                                                 *lint-tools-commands*
 :LintTools info
     Show enablement, selection and the latest result of every provider.
 
-See the workflow guide for usage examples and the detailed reference below for
-arguments and feature-specific commands.
+Migration to 1.0.0: replace :LintToolsRun, :LintToolsCancel, :LintToolsEnable,
+:LintToolsDisable and :LintToolsInfo with the corresponding subcommands above.
+No mappings are installed.
 
 ==============================================================================
 OPTIONS                                                   *lint-tools-options*
@@ -97,14 +98,18 @@ root_markers defaults to {'.git', 'pyproject.toml', 'Package.swift',
 the root; otherwise use the file directory (editor cwd for unnamed buffers).
 Processes get their own cwd. The editor cwd is never changed.
 
-linters_by_ft uses exact filetype keys; no implicit sh/bash or
-compound-filetype fallback. extra_linters applies to all eligible buffers.
+linters_by_ft, linters and extra_linters default to empty tables.
+Unknown top-level options are rejected. linters_by_ft uses exact filetype keys.
+There is no implicit sh/bash or compound-filetype fallback.
+extra_linters applies to all eligible buffers.
 Special, unloaded, empty-filetype and oversized buffers are skipped. Missing
 commands and false conditions skip only the affected provider.
 
 API                                                           *lint-tools-api*
 >
   local lint = require('lint_tools')
+  lint.version                                -- semantic version string
+  lint.setup(opts)                            -- returns the plugin table
   lint.run()                                  -- current buffer selection
   lint.run({ bufnr = buf, linters = {'ruff'} }) -- explicit providers
   lint.cancel(buf)                            -- current buffer if omitted
@@ -115,7 +120,13 @@ API                                                           *lint-tools-api*
   lint.status(buf)                            -- records; omit buf for all
   lint.config()                               -- independent config copy
   lint.info(buf)                              -- show status; return text
+  lint.dispose()                              -- release resources and reset
 <
+Before setup, run() and info() raise an error. cancel() and disable() do
+nothing, status() returns an empty list and config() returns nil. enable()
+initializes defaults. Read require('lint_tools.version') without loading
+the plugin or its dependencies.
+
 Buffer number 0 means current buffer. Explicit runs still respect enablement,
 conditions, size and saved-file guards. Global enable does not remove explicit
 buffer-local disables. File-input tools never save buffers themselves.
@@ -123,7 +134,7 @@ buffer-local disables. File-input tools never save buffers themselves.
 :LintTools run, :LintTools cancel and :LintTools info operate on the current
 buffer.
 :LintTools enable and :LintTools disable change global enablement.
-:checkhealth lint-tools checks selected tools and recent failures. Tool
+:checkhealth lint_tools checks selected tools and recent failures. Tool
 installation, fixing and formatting are outside this plugin's scope.
 
 ADAPTERS                                                 *lint-tools-adapters*
@@ -191,55 +202,21 @@ additionally check the file's size and modification/change timestamps. No
 cursor or window focus changes.
 
 Each provider has its own vim.diagnostic namespace. Cancellation,
-content/name/ filetype invalidation, disablement, skipping and failure clear
+content, name or filetype invalidation, disablement, skipping and failure clear
 that provider's old diagnostics. Empty successful results clear them too.
 Diagnostics update only when the complete process output has been parsed
 successfully.
 
 Status records are bounded to the latest request per live buffer and provider.
-Input/output data is released after completion. Records include argv, cwd,
+Input/output data is released after completion. Records include command (argv), cwd,
 status, reason, duration_ms, exit_code, count, ignored_files, and up to 4096
 bytes of stderr. No persistent logs or additional diagnostic UI are installed.
 
 DEVELOPMENT                                           *lint-tools-development*
 
-Run ./tests/run.sh for deterministic scheduling tests and available real
-tools. Set LINT_TOOLS_REQUIRE_REAL=1 to require all seven tools rather than
-skip missing ones. Run python3 tests/tui.py for a real PTY
-save/edit/diagnostic lifecycle.
-
-==============================================================================
-BEHAVIOR AND EXAMPLES             *lint-tools-reference-behavior-and-examples*
-
-External linter execution and diagnostics for Neovim 0.13+.
-
-The plugin owns buffer check scheduling, bounded asynchronous processes and
-diagnostic publication. Tool installation stays with your tool manager;
-diagnostic rendering stays with `vim.diagnostic`.
-
-Add base-tools.nvim and lint-tools.nvim to your runtimepath, then configure:
-
->lua
-    require("lint_tools").setup({
-      linters_by_ft = { python = { "ruff" }, sh = { "bash" } },
-    })
-<
-
-Checks run on `BufWritePost` by default. A replacement request cancels older
-work for that buffer and provider. Results are published only if the input
-snapshot still matches the buffer. File-input linters require a saved,
-unmodified file. Diagnostics are cleared on cancellation, invalidation,
-failure or skipping; one provider never clears another provider's namespace.
-
-Use `:LintTools` for the menu, or `:LintTools run`, `:LintTools cancel`,
-`:LintTools enable`, `:LintTools disable` and `:LintTools info` directly. See
-`:help lint-tools` for the API and adapter contract.
-
-Built-in adapters: bash, fish, ruff, swiftlint, gdlint, iverilog and
-codespell. Install their executables separately. Use `:checkhealth lint_tools`
-to inspect availability. `./tests/run.sh` checks asynchronous races, parsers,
-available real tools and a rendered terminal save/edit workflow. Set
-`LINT_TOOLS_REQUIRE_REAL=1` to require all seven executables.
+Run nvim -l tests/run.lua for unit and real terminal tests. Set
+LINT_TOOLS_REQUIRE_REAL=1 to require all seven tools. See tests/README.md for
+fixture selection and focused runs.
 
 ==============================================================================
 COMMAND OWNERSHIP                     *lint-tools-reference-command-ownership*
@@ -261,8 +238,9 @@ registrations.
 `dispose()` cancels owned jobs/queued work, removes automatic handlers and
 unchanged owned commands, and forgets runtime options. It is repeatable and
 safe before setup. Cold status/config queries stay passive; explicit
-`enable()` after disposal uses defaults. Invalid setup options leave the
-running scheduler unchanged.
+`enable()` after disposal uses defaults. Invalid options or failed registrations leave
+the running scheduler unchanged. An old menu selection is ignored after
+reconfiguration or disposal.
 
 ==============================================================================
 HEALTH AND INSPECTION             *lint-tools-reference-health-and-inspection*

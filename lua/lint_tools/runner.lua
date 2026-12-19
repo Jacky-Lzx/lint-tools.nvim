@@ -1,6 +1,6 @@
 local M = {}
 -- Cancel individual handles so every exit can release its scheduler slot.
-local group = require("base_tools.process").new({ context = require("lint_tools.context").owner })
+local group = require('base_tools.process').new({ context = require('lint_tools.context') })
 
 -- Always deliver once on the main loop, including spawn failures. Output is
 -- bounded while reading, rather than after vim.system has collected it all.
@@ -17,7 +17,7 @@ function M.start(command, opts, done)
       end
       size = size + #data
       if size > opts.max_output then
-        failure = "output exceeds max_output"
+        failure = 'output exceeds max_output'
         vim.schedule(function()
           if process then
             pcall(process.kill, process, 9)
@@ -34,11 +34,11 @@ function M.start(command, opts, done)
     stdin = opts.input,
     timeout = opts.timeout,
     text = true,
-    stdout = read("stdout"),
-    stderr = read("stderr"),
+    stdout = read('stdout'),
+    stderr = read('stderr'),
   }, function(exit, launch_error)
     if launch_error then
-      done({ error = launch_error, stdout = "", stderr = "" })
+      done({ error = launch_error, stdout = '', stderr = '' })
       return
     end
     done({
@@ -46,7 +46,7 @@ function M.start(command, opts, done)
       signal = exit.signal,
       stdout = table.concat(output.stdout),
       stderr = table.concat(output.stderr),
-      error = failure or (exit.code == 124 and "timeout" or nil),
+      error = failure or (exit.code == 124 and 'timeout' or nil),
     })
   end)
   return process
