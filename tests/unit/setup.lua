@@ -15,7 +15,7 @@ test.it('validates dependencies and options and keeps caller tables isolated', f
   local version = assert(check())
   package.loaded['base_tools.version'] = '0.1.26'
   local ok, err = pcall(require, 'lint_tools')
-  assert(not ok and tostring(err):find('requires ^0.1.27', 1, true))
+  assert(not ok and tostring(err):find('requires ^0.1.28', 1, true))
   package.loaded['lint_tools'] = nil
   package.loaded['base_tools.version'] = version
   local plugin = require('lint_tools')

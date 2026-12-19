@@ -14,9 +14,7 @@ end
 function M.register()
   local active = true
   local function select(items, opts, on_choice)
-    local ok, adapter = pcall(require, 'selection_tools.command_menu')
-    local picker = ok and adapter or vim.ui.select
-    return picker(items, opts, function(...)
+    return user_command.select_menu(items, opts, function(...)
       if active then
         on_choice(...)
       end
