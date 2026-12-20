@@ -86,11 +86,7 @@ function M.info(buf)
     end
   end
   local text, spans = require('lint_tools.display').info(current(), buffer(buf))
-  context:notify(
-    text:match('^[^\n]+'),
-    vim.log.levels.INFO,
-    { title = 'LintTools info', body = text, markdown = false, spans = spans }
-  )
+  context:info(text, { title = 'LintTools info', body = text, compact = true, markdown = false, spans = spans })
   return text
 end
 
