@@ -1,6 +1,8 @@
 local user_command = require('base_tools.user_command')
 local context = require('lint_tools.context')
+
 local M = {}
+
 local registry = user_command.new({ context = context })
 
 local function action(name, label)
@@ -13,6 +15,7 @@ end
 ---@return fun()
 function M.register()
   local active = true
+
   local function select(items, opts, on_choice)
     return user_command.select_menu(items, opts, function(...)
       if active then
@@ -20,6 +23,7 @@ function M.register()
       end
     end)
   end
+
   local unregister = registry.create_group('LintTools', {
     default = 'menu',
     menu = { select = select },

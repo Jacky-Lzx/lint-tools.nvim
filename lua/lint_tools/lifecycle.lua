@@ -1,7 +1,9 @@
 local api = vim.api
 local commands = require('lint_tools.commands')
 local scheduler = require('lint_tools.scheduler')
+
 local M = {}
+
 local cleanup, current, owned_group
 
 function M.get()
@@ -16,6 +18,7 @@ function M.install(opts)
   local owns_group = not existing or owned_group == group
   local ids = {}
   local active = false
+
   local function on(events, callback)
     ids[#ids + 1] = api.nvim_create_autocmd(events, {
       group = group,
@@ -32,6 +35,7 @@ function M.install(opts)
     for _, id in ipairs(ids) do
       pcall(api.nvim_del_autocmd, id)
     end
+
     if owns_group and remove_group then
       local ok, remaining = pcall(api.nvim_get_autocmds, { group = group })
       if ok and #remaining == 0 then
@@ -51,6 +55,7 @@ function M.install(opts)
     on('VimLeavePre', function()
       engine:cancel(nil, 'editor exit')
     end)
+
     if #opts.events > 0 then
       on(opts.events, function(buf)
         if engine.enabled and not engine.disabled[buf] and vim.api.nvim_buf_is_loaded(buf) then
@@ -58,8 +63,10 @@ function M.install(opts)
         end
       end)
     end
+
     return commands.register()
   end)
+
   if not ok then
     release(not existing)
     error(unregister, 0)
@@ -71,6 +78,7 @@ function M.install(opts)
   active = true
   current = engine
   owned_group = owns_group and group or nil
+
   cleanup = function(reason)
     release(true)
     unregister()
